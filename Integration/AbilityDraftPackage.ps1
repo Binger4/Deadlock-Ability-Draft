@@ -1,3 +1,18 @@
+function Assert-AbilityDraftGameBuild([string]$GameRoot, [string]$PackageDirectory) {
+    $buildPath = Join-Path $PackageDirectory 'game-build.json'
+    if (!(Test-Path -LiteralPath $buildPath)) { throw 'The player VPK has no game-build manifest. Rebuild and install the base addon for the current game.' }
+    $build = Get-Content -LiteralPath $buildPath -Raw | ConvertFrom-Json
+    $versionPath = Join-Path $GameRoot 'game/citadel/steam.inf'
+    $server = Join-Path $GameRoot 'game/citadel/bin/win64/server.dll'
+    $version = if (Test-Path -LiteralPath $versionPath) {
+        Get-Content -LiteralPath $versionPath | Where-Object { $_ -match '^ClientVersion=' } | Select-Object -First 1
+    }
+    if (!$version -or [int]($version -replace '^ClientVersion=', '') -ne $build.GameBuild -or
+        !(Test-Path -LiteralPath $server) -or (Get-FileHash -LiteralPath $server).Hash -ne $build.ServerSha256) {
+        throw 'Deadlock was updated after this Ability Draft VPK was built. Its full ability catalogue is stale. Rebuild with Build-BaseAddon.ps1 and install the new package before starting servers.'
+    }
+}
+
 function Read-AbilityDraftVpkString([byte[]]$Tree, [ref]$Position) {
     $start = $Position.Value
     while ($Position.Value -lt $Tree.Length -and $Tree[$Position.Value] -ne 0) { $Position.Value++ }

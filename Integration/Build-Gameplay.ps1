@@ -8,6 +8,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not build gameplay resource manifest gen
 & dotnet run --no-build -c $Configuration --project $dataProject -- --resources `
     (Join-Path $PSScriptRoot '../Data/Deadlock/abilities.vdata') (Join-Path $PSScriptRoot 'Gameplay/compatibility-resources.json')
 if ($LASTEXITCODE -ne 0) { throw 'Could not generate the gameplay resource manifest.' }
+& dotnet run --no-build -c $Configuration --project $dataProject -- --heroes `
+    (Join-Path $PSScriptRoot '../Data/Deadlock/heroes.vdata') (Join-Path $PSScriptRoot 'Gameplay/compatibility-heroes.json')
+if ($LASTEXITCODE -ne 0) { throw 'Could not generate the gameplay donor hero manifest.' }
 $buildArgs = @('build', (Join-Path $PSScriptRoot 'Gameplay/AbilityDraft.Gameplay.csproj'), '-c', $Configuration, '-m:1')
 if ($NoRestore) { $buildArgs += '--no-restore' }
 & dotnet @buildArgs

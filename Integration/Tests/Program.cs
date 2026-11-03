@@ -26,15 +26,19 @@ Check(WebsiteNavigation.Participant(WebsiteNavigation.Origin("https://draft.exam
 Expect(() => WebsiteNavigation.Origin("http://draft.example.org/"), "Remote website navigation rejects unencrypted origins");
 Expect(() => WebsiteNavigation.Origin("https://user:password@draft.example.org/"), "Website origin cannot contain credentials");
 Expect(() => WebsiteNavigation.Participant(WebsiteNavigation.Origin("https://draft.example.org/"), "//other.example.org/room"), "Website navigation cannot redirect to another host");
-MatchWorkerChecks.Run(temporary);
-await GameNodeChecks.Run(temporary);
-InactivityChecks.Run();
-DraftServerChecks.Run(temporary);
-await DraftServerChecks.RunStartupLifetime(temporary);
-await LocalBackendStartupChecks.Run(temporary);
-PresetChecks.Run();
-StatsChecks.Run(temporary);
-ProjectLinksChecks.Run(temporary);
+var gameplayOnly = args.Contains("--gameplay-only");
+if (!gameplayOnly)
+{
+    MatchWorkerChecks.Run(temporary);
+    await GameNodeChecks.Run(temporary);
+    InactivityChecks.Run();
+    DraftServerChecks.Run(temporary);
+    await DraftServerChecks.RunStartupLifetime(temporary);
+    await LocalBackendStartupChecks.Run(temporary);
+    PresetChecks.Run();
+    StatsChecks.Run(temporary);
+    ProjectLinksChecks.Run(temporary);
+}
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = root, Args = [] });
 builder.Logging.ClearProviders();
 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -79,6 +83,7 @@ var snapshot = app.Services.GetRequiredService<ServerDeadlockDataService>().Relo
 Check(snapshot.IsLoaded, "Local Deadlock data loads");
 DataExportChecks.Run(snapshot.Data!, testPacking ? app.Services.GetRequiredService<DeadPackerService>() : null);
 HeroGameplayChecks.Run(snapshot.Data!, testPacking ? app.Services.GetRequiredService<DeadPackerService>() : null);
+if (gameplayOnly) { Console.WriteLine("All gameplay export checks passed."); return; }
 await GameDataUpdateChecks.Run(root, temporary, app.Services.GetRequiredService<DeadlockFileParser>());
 await app.StartAsync();
 using var http = new HttpClient();

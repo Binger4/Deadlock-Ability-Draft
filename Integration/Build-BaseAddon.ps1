@@ -5,7 +5,7 @@ param(
     [string]$DraftServer = '127.0.0.1:27067',
     [string]$PublicQueueServer = '127.0.0.1:27068',
     [string]$WebsiteUrl,
-    [string]$DeadworksSourceDirectory = (Join-Path $PSScriptRoot '../Tools/DeadworksRelease/source-v0.6.2/Deadworks-net-deadworks-7b01d7f'),
+    [string]$DeadworksSourceDirectory = (Join-Path $PSScriptRoot '../Tools/DeadworksRelease/source-v0.6.3/Deadworks-net-deadworks-402ce3b'),
     [switch]$NoRestore
 )
 $ErrorActionPreference = 'Stop'
@@ -55,7 +55,7 @@ $buildManifest = [ordered]@{
     ServerSha256 = (Get-FileHash -LiteralPath (Join-Path $GameRoot 'game/citadel/bin/win64/server.dll')).Hash
     AbilitiesSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '../Data/Deadlock/abilities.vdata')).Hash
     HeroesSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '../Data/Deadlock/heroes.vdata')).Hash
-    DeadworksVersion = '0.6.2'
+    DeadworksVersion = '0.6.3'
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Addon/panorama') -Destination $content -Recurse
 & (Join-Path $PSScriptRoot 'Build-Gameplay.ps1') -NoRestore:$NoRestore
@@ -63,6 +63,8 @@ $dataBuild = @('build', (Join-Path $PSScriptRoot 'CompatibilityData/AbilityDraft
 if ($NoRestore) { $dataBuild += '--no-restore' }
 & $dotnetExe @dataBuild
 if ($LASTEXITCODE -ne 0) { throw 'Could not build gameplay data preparation.' }
+& $dotnetExe run --no-build --project (Join-Path $PSScriptRoot 'CompatibilityData/AbilityDraft.CompatibilityData.csproj') -- --verify-game-build (Join-Path $GameRoot 'game/citadel/steam.inf') (Join-Path $GameRoot 'game/citadel/bin/win64/server.dll')
+if ($LASTEXITCODE -ne 0) { throw 'The native gameplay bridge does not support this installed build; the player VPK was not packaged.' }
 & $dotnetExe run --no-build --project (Join-Path $PSScriptRoot 'CompatibilityData/AbilityDraft.CompatibilityData.csproj') -- (Join-Path $PSScriptRoot '../Data/Deadlock/abilities.vdata') (Join-Path $PSScriptRoot '../Data/Deadlock/heroes.vdata') $content
 if ($LASTEXITCODE -ne 0) { throw 'Could not prepare shared gameplay compatibility data.' }
 & $dotnetExe run --no-build --project (Join-Path $PSScriptRoot 'CompatibilityData/AbilityDraft.CompatibilityData.csproj') -- --localization $GameRoot $content (Join-Path $dist 'localization')

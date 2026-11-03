@@ -11,7 +11,7 @@ public sealed class GameplayPlugin : DeadworksPluginBase
     private readonly MapResourceGate resources = new();
     public override void OnLoad(bool isReload) => denny = NativeDennyCompatibility.Install();
     public override void OnUnload() => denny?.Dispose();
-    public override void OnPrecacheResources() { CompatibilityResources.Precache(); resources.Precached(); }
+    public override void OnPrecacheResources() { CompatibilityResources.PrecacheHeroes(); CompatibilityResources.Precache(); resources.Precached(); }
     public override void OnStartupServer() => resources.StartMap(Server.MapName, MapResourceGate.ReloadInitialMap);
     public override void OnAbilityAttempt(AbilityAttemptEvent args) => DraftedAlternateFire.Guard(args);
 }

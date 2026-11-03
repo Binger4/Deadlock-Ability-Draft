@@ -4,6 +4,8 @@ namespace abilitydraft.Services;
 
 public static class DraftedHeroCompatibility
 {
+    public const string StrixSalvo = "ability_deadpack_chargeblast";
+    private const string StrixSafeHeat = "-0.000001";
     public const string MovePiece = "ability_chessmaster_movechesspiece";
     public const string ChessWeaponSuffix = "_abilitydraft_chess";
     public const string InkWeaponSuffix = "_abilitydraft_ink";
@@ -49,6 +51,15 @@ public static class DraftedHeroCompatibility
 
     public static void PrepareAbilities(Kv3Document abilities)
     {
+        // Build 6842 calls Danny's heat handler even when Strix costs zero heat.
+        // That handler treats signature 2 as a jetpack without checking its class.
+        // A tiny negative value takes its generic resource-adjustment branch,
+        // which does not dereference jetpack-only fields on a foreign ability.
+        if (abilities.Root.TryGetValue(StrixSalvo, out var strixValue) && strixValue is Kv3Object strix &&
+            strix.TryGetValue("m_mapAbilityProperties", out var strixPropsValue) && strixPropsValue is Kv3Object strixProps &&
+            strixProps.TryGetValue("HeatGainedTotal", out var heatValue) && heatValue is Kv3Object heat &&
+            DeadlockFileParser.GetString(heat, "m_strValue") == "0")
+            heat.Set("m_strValue", new Kv3Scalar(StrixSafeHeat));
         foreach (var key in ChessPieces)
         {
             if (!abilities.Root.TryGetValue(key, out var value) || value is not Kv3Object ability) continue;
@@ -79,6 +90,25 @@ public static class DraftedHeroCompatibility
                     abilities.Root.Set(InkForSlot(slot), parent);
                 }
         }
+    }
+
+    public static void PrepareStrixResource(Kv3Object hero, IReadOnlyList<string> signatureAbilities)
+    {
+        static bool Is(string key, string ability) => key == ability || key.StartsWith(ability + "_abilitydraft_", StringComparison.Ordinal);
+        if (!signatureAbilities.Any(key => Is(key, StrixSalvo))) return;
+        // The stock handler is already type-correct when slot 2 is a jetpack;
+        // preserve Danny's normal resource capacity in that configuration.
+        if (signatureAbilities.Count > 1 && Is(signatureAbilities[1], "ability_deadpack_rocketeer")) return;
+        if (!hero.TryGetValue("m_mapStartingStats", out var value) || value is not Kv3Object stats)
+            throw new InvalidOperationException("Strix recipient has no starting stat map.");
+        // Strix multiplies heat by the owner's integer resource capacity. At
+        // zero capacity even negative heat becomes -0, so the unsafe branch is
+        // taken again. Give Strix recipients with a foreign slot 2 a one-point base capacity;
+        // keep any existing positive capacity and the resource UI type intact.
+        var capacity = DeadlockFileParser.GetString(stats, "EAbilityResourceMax", "0");
+        if (double.TryParse(capacity, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var max) && max >= 1) return;
+        stats.Set("EAbilityResourceMax", new Kv3Scalar(1));
     }
 
     public static string InkForSlot(int slot) => LivingInk + "_abilitydraft_slot_" + slot;

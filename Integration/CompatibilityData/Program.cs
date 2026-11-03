@@ -1,5 +1,17 @@
 using abilitydraft.Services;
 using System.Text.Json;
+using System.Security.Cryptography;
+using AbilityDraft.Gameplay;
+
+if (args is ["--verify-game-build", var versionPath, var serverPath])
+{
+    var version = File.ReadLines(versionPath).Single(line => line.StartsWith("ServerVersion=", StringComparison.Ordinal));
+    using var server = File.OpenRead(serverPath);
+    if (version != $"ServerVersion={GameplayBuild.GameBuild}" || Convert.ToHexString(SHA256.HashData(server)) != GameplayBuild.ServerSha256)
+        throw new InvalidOperationException($"The gameplay bridge supports Deadlock build {GameplayBuild.GameBuild}. Update and verify its native profile before packaging this game build.");
+    Console.WriteLine($"Verified gameplay bridge for Deadlock {GameplayBuild.GameBuild}, Deadworks {GameplayBuild.DeadworksVersion}.");
+    return;
+}
 
 if (args is ["--verify-abilities", var expectedPath, var compiledPath])
 {
@@ -37,6 +49,18 @@ if (args is ["--resources", var source, var manifest])
     var paths = DraftedHeroCompatibility.GameplayResources(Kv3Parser.Parse(File.ReadAllText(source)));
     File.WriteAllText(manifest, JsonSerializer.Serialize(paths, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
     Console.WriteLine($"Prepared {paths.Length} explicit gameplay resources, including dependent abilities.");
+    return;
+}
+
+if (args is ["--heroes", var heroSource, var heroManifest])
+{
+    var donorKeys = Kv3Parser.Parse(File.ReadAllText(heroSource)).Root.Pairs
+        .Where(pair => pair.Key.StartsWith("hero_", StringComparison.Ordinal) && pair.Key != "hero_targetdummy" &&
+            pair.Value is Kv3Object heroData && DeadlockFileParser.GetLong(heroData, "m_HeroID") > 0)
+        .Select(pair => pair.Key).Order(StringComparer.Ordinal).ToArray();
+    if (donorKeys.Length == 0) throw new InvalidDataException("The hero catalogue is empty.");
+    File.WriteAllText(heroManifest, JsonSerializer.Serialize(donorKeys, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+    Console.WriteLine($"Prepared {donorKeys.Length} donor heroes for standalone gameplay precaching.");
     return;
 }
 

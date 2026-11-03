@@ -5,4 +5,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup><Compile Include="../Gameplay/GameplayBuild.cs" Link="GameplayBuild.cs" /></ItemGroup>
 </Project>

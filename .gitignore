@@ -12,6 +12,7 @@ coverage/
 *.coveragexml
 Tools/DeadworksSdk/
 Tools/DeadworksRelease/
+Tools/Downloads/
 Integration/local/
 # Rebuilt from Data/Icons by Sync-Assets.ps1 (also run by Build-BaseAddon.ps1).
 # Keep any hand-authored images outside this generated directory in Git.

@@ -1,4 +1,4 @@
-param([string]$DeadworksReleaseDirectory = (Join-Path $PSScriptRoot '../Tools/DeadworksRelease/v0.6.2'))
+param([string]$DeadworksReleaseDirectory = (Join-Path $PSScriptRoot '../Tools/DeadworksRelease/v0.6.3'))
 # Close the game and servers before installing.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'AbilityDraftPackage.ps1')
@@ -10,6 +10,11 @@ $release = (Resolve-Path -LiteralPath $DeadworksReleaseDirectory).Path
 $plugin = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Deadworks/bin/Debug/net10.0')).Path
 $base = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'dist/ability_draft_base.vpk')).Path
 $baseHash = (Get-FileHash -LiteralPath $base).Hash
+Assert-AbilityDraftGameBuild $gameRoot (Join-Path $PSScriptRoot 'dist')
+$packageManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'dist/player-package.json') -Raw | ConvertFrom-Json
+if ($packageManifest.SchemaVersion -ne 1 -or !$packageManifest.IncludesBridge -or $packageManifest.Sha256 -ne $baseHash) {
+    throw 'The player VPK does not match its complete-package manifest. Rebuild before installing.'
+}
 $oldBase = Join-Path $gameRoot 'game/citadel/ability_draft_base/pak01_dir.vpk'
 $oldHash = if (Test-Path -LiteralPath $oldBase) { (Get-FileHash -LiteralPath $oldBase).Hash } else { '' }
 $knownHashes = @($oldHash, $baseHash)

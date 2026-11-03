@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Remove="Integration\**" />
     <Compile Include="Integration/Gameplay/HealingNeedlesWeapon.cs" Link="Services/HealingNeedlesWeapon.cs" />
+    <Compile Include="Integration/Gameplay/GameplayBuild.cs" Link="Services/GameplayBuild.cs" />
     <Content Remove="Integration\**" />
     <None Remove="Integration\**" />
     <ProjectReference Include="Integration\Contracts\AbilityDraft.Contracts.csproj" />

@@ -2682,6 +2682,7 @@ public sealed class ModFileGenerator(IWebHostEnvironment? environment = null)
                 boundAbilities.Set("ESlot_Weapon_Primary", new Kv3Scalar(player.Loadout.Weapon));
             var primary = DeadlockFileParser.GetString(boundAbilities, "ESlot_Weapon_Primary");
             var signatureAbilities = EnsureUnique(SlotAbilities(room, player, abilitiesDocument, primary), abilitiesDocument);
+            DraftedHeroCompatibility.PrepareStrixResource(heroObject, signatureAbilities);
             DraftedHeroCompatibility.BindAlternateFire(boundAbilities, signatureAbilities, abilitiesDocument);
 
             for (var i = 0; i < signatureAbilities.Count; i++)
@@ -2707,21 +2708,22 @@ public sealed class ModFileGenerator(IWebHostEnvironment? environment = null)
             if (!File.Exists(companion))
                 throw new InvalidOperationException("The server is missing its gameplay export companion. Rebuild the website with dotnet build or dotnet publish and keep the complete output folder.");
             files.Add(new("host/managed/plugins/AbilityDraft.Gameplay.dll", "", File.ReadAllBytes(companion)));
-            files.Add(new("HOST-SETUP.txt", """
-                Ability Draft gameplay compatibility — Deadlock build 6805, Deadworks 0.6.2
+            files.Add(new("HOST-SETUP.txt", $"""
+                Ability Draft gameplay compatibility — Deadlock build {AbilityDraft.Gameplay.GameplayBuild.GameBuild}, Deadworks {AbilityDraft.Gameplay.GameplayBuild.DeadworksVersion}
 
                 Cross-hero abilities need their donor effects precached before map loading.
                 Missing effects can freeze the server on an engine resource assertion.
-                The helper also fixes native slot lookups for Chimera Mk1, Jettison Fuel and Living Ink.
-                The host must use Deadworks 0.6.2 on Windows
+                The helper also fixes native slot lookups for Danny's abilities, Healing Needles and Living Ink.
+                The host must use Deadworks {AbilityDraft.Gameplay.GameplayBuild.DeadworksVersion} on Windows
                 or Proton and copy host/managed/plugins/AbilityDraft.Gameplay.dll from this ZIP
                 into game/bin/win64/managed/plugins before starting Deadworks.
                 All participants must use the same generated VPK. Start the custom match with
                 Deadworks, not the stock Deadlock executable. The helper verifies server.dll
                 SHA256 before changing the affected in-memory calls; it does not modify DLLs on disk.
                 A later game update requires a compatible helper. Check the server log for
-                'Jettison Fuel shutdown and Living Ink drawing resolve the owner\'s drafted abilities by name'.
+                'Jettison Fuel, Living Ink and Healing Needles resolve their drafted dependencies by name'.
                 Before joining, also confirm 'Explicit gameplay precache registered' appears in the log.
+                The standalone helper must also log 'Standalone gameplay precache registered' for donor heroes.
 
                 Do not install this standalone helper alongside AbilityDraft.Deadworks.dll:
                 the complete Ability Draft integration already includes the same fix.

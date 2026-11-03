@@ -12,7 +12,9 @@ static class HeroGameplayChecks
         CheckReportedShuffleExport(data, packer);
         CheckAllHeroShuffleExports(data);
         CheckNurseExport(data);
+        CheckStrixStockExport(data);
         CheckHealingNeedles(data, packer);
+        CheckReportedAbilityExports(data);
         var resources = DraftedHeroCompatibility.GameplayResources(data.AbilitiesDocument);
         Check(resources.Contains("particles/abilities/artist/artist_pullbrush.vpcf") &&
             resources.Contains("particles/abilities/airheart/airheart_jetpack_ambient.vpcf") &&
@@ -63,6 +65,36 @@ static class HeroGameplayChecks
         CheckInkTeams(data, packer);
     }
 
+    static void CheckStrixStockExport(ParsedDeadlockData data)
+    {
+        var originalHeat = (Kv3Object)((Kv3Object)((Kv3Object)data.AbilitiesDocument.Root[DraftedHeroCompatibility.StrixSalvo])["m_mapAbilityProperties"])["HeatGainedTotal"];
+        Check(DeadlockFileParser.GetString(originalHeat, "m_strValue") == "0", "The Strix workaround is validated against the current zero-heat game definition");
+        var room = new DraftRoom { DeadlockData = data };
+        var player = room.Players[0]; player.PlayerId = "stock-strix"; player.HeroKey = "hero_haze";
+        player.Loadout.RegularAbilities.AddRange([DraftedHeroCompatibility.StrixSalvo, "ability_nurse_adrenaline_rush", HealingNeedlesWeapon.Ability]);
+        player.Loadout.Ultimate = "ability_chessmaster_queen";
+        var files = new ModFileGenerator().Generate(room);
+        var heroes = Kv3Parser.Parse(files.Single(f => f.Path == "scripts/heroes.vdata").Content);
+        var abilities = Kv3Parser.Parse(files.Single(f => f.Path == "scripts/abilities.vdata").Content);
+        var stats = (Kv3Object)((Kv3Object)heroes.Root["hero_haze"])["m_mapStartingStats"];
+        var heat = (Kv3Object)((Kv3Object)((Kv3Object)abilities.Root[DraftedHeroCompatibility.StrixSalvo])["m_mapAbilityProperties"])["HeatGainedTotal"];
+        var capacity = double.Parse(DeadlockFileParser.GetString(stats, "EAbilityResourceMax"), System.Globalization.CultureInfo.InvariantCulture);
+        var heatPerMissile = float.Parse(DeadlockFileParser.GetString(heat, "m_strValue"), System.Globalization.CultureInfo.InvariantCulture) / 3f / 100f * (int)capacity;
+        Check(capacity >= 1 && heatPerMissile < 0, "Stock Strix keeps a strictly negative heat delta even on a hero whose original resource capacity is zero");
+        Check(DeadlockFileParser.GetString(originalHeat, "m_strValue") == "0", "Generating the stock Strix fix does not mutate the source game catalog");
+        var positive = new Kv3Object { ["m_mapStartingStats"] = new Kv3Object { ["EAbilityResourceMax"] = new Kv3Scalar(40) } };
+        DraftedHeroCompatibility.PrepareStrixResource(positive, [DraftedHeroCompatibility.StrixSalvo]);
+        Check(DeadlockFileParser.GetLong((Kv3Object)positive["m_mapStartingStats"], "EAbilityResourceMax") == 40,
+            "Strix preserves an existing positive base resource capacity");
+        var unrelated = new Kv3Object { ["m_mapStartingStats"] = new Kv3Object { ["EAbilityResourceMax"] = new Kv3Scalar(0) } };
+        DraftedHeroCompatibility.PrepareStrixResource(unrelated, [HealingNeedlesWeapon.Ability]);
+        Check(DeadlockFileParser.GetLong((Kv3Object)unrelated["m_mapStartingStats"], "EAbilityResourceMax") == 0,
+            "A loadout without Strix keeps its original base resource capacity");
+        DraftedHeroCompatibility.PrepareStrixResource(unrelated, [DraftedHeroCompatibility.StrixSalvo, "ability_deadpack_rocketeer"]);
+        Check(DeadlockFileParser.GetLong((Kv3Object)unrelated["m_mapStartingStats"], "EAbilityResourceMax") == 0,
+            "Danny's normal jetpack in slot 2 keeps its original resource capacity");
+    }
+
     static void CheckNurseExport(ParsedDeadlockData data)
     {
         var nurse = data.Heroes.Single(h => h.Key == "hero_nurse");
@@ -79,6 +111,51 @@ static class HeroGameplayChecks
             "Wraith with all four Nurse abilities retains every native definition and drafted slot");
         Check(files.Any(f => f.Path == "host/managed/plugins/AbilityDraft.Gameplay.dll") && files.Any(f => f.Path == "HOST-SETUP.txt"),
             "Ordinary donor exports also include the host resource-precache companion and its setup instructions");
+    }
+
+    static void CheckReportedAbilityExports(ParsedDeadlockData data)
+    {
+        var recipients = data.Heroes.Where(h => h.Id > 0 && h.Key != "hero_targetdummy" &&
+            data.AbilitiesDocument.Root.ContainsKey(h.WeaponAbility)).ToArray();
+        string[][] loadouts = [
+            ["ability_nurse_adrenaline_rush", HealingNeedlesWeapon.Ability, "ability_deadpack_chargeblast"],
+            ["ability_deadpack_chargeblast", "ability_deadpack_rocketeer", "ability_nurse_leech_therapy"]];
+        foreach (var keys in loadouts)
+            for (var rotation = 0; rotation < 3; rotation++)
+            {
+                foreach (var batch in recipients.Chunk(12))
+                {
+                    var room = new DraftRoom { DeadlockData = data };
+                    for (var i = 0; i < batch.Length; i++)
+                    {
+                        var p = room.Players[i]; p.PlayerId = "reported-abilities-" + i; p.HeroKey = batch[i].Key;
+                        p.Loadout.RegularAbilities.AddRange(Enumerable.Range(0, 3).Select(s => keys[(s + rotation) % 3]));
+                        // Test Queen without Solomon's other pieces, and jetpack without Danny's ultimate.
+                        p.Loadout.Ultimate = keys.Contains(HealingNeedlesWeapon.Ability) ? "ability_chessmaster_queen" : data.Heroes.Single(h => h.Key == "hero_lash").Ultimate;
+                    }
+                    var files = new ModFileGenerator().Generate(room);
+                    var heroes = Kv3Parser.Parse(files.Single(f => f.Path == "scripts/heroes.vdata").Content);
+                    var abilities = Kv3Parser.Parse(files.Single(f => f.Path == "scripts/abilities.vdata").Content);
+                    foreach (var p in room.Players.Take(batch.Length))
+                    {
+                        var bindings = (Kv3Object)((Kv3Object)heroes.Root[p.HeroKey!])["m_mapBoundAbilities"];
+                        for (var slot = 1; slot <= 4; slot++)
+                        {
+                            var expected = slot == 4 ? p.Loadout.Ultimate! : p.Loadout.RegularAbilities[slot - 1];
+                            var actual = DeadlockFileParser.GetString(bindings, "ESlot_Signature_" + slot);
+                            if (HealingNeedlesWeapon.OriginalKey(actual) != expected || !abilities.Root.ContainsKey(actual))
+                                throw new Exception($"Reported ability export failed for {p.HeroKey}, slot {slot}: {actual}");
+                        }
+                        if (p.Loadout.Ultimate == "ability_chessmaster_queen" &&
+                            DeadlockFileParser.GetString(bindings, "ESlot_Weapon_Secondary") != DraftedHeroCompatibility.MovePiece)
+                            throw new Exception("Queen is missing independent piece controls for " + p.HeroKey);
+                    }
+                    var setup = files.Single(f => f.Path == "HOST-SETUP.txt").Content;
+                    if (!setup.Contains($"build {GameplayBuild.GameBuild}, Deadworks {GameplayBuild.DeadworksVersion}"))
+                        throw new Exception("Export host instructions disagree with the native compatibility profile.");
+                }
+                Check(true, $"Reported donor abilities retain slots, definitions and controls on all {recipients.Length} heroes, rotation {rotation + 1}: {string.Join(", ", keys)}");
+            }
     }
 
     static void CheckHealingNeedles(ParsedDeadlockData data, DeadPackerService? packer)

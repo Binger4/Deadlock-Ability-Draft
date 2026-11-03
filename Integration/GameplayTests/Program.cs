@@ -28,6 +28,8 @@ Check(CompatibilityResources.Paths.Contains("particles/abilities/artist/artist_p
     "The shipped host helper embeds the resources missing in both live server failures");
 Check(CompatibilityResources.Paths.Contains("particles/abilities/bebop/bebop_sticky_bomb_preview.vpcf"),
     "The shipped host helper covers ordinary donor abilities as well as the special compatibility cases");
+Check(new[] { "hero_nurse", "hero_deadpack", "hero_chessmaster" }.All(CompatibilityResources.Heroes.Contains),
+    "The standalone web helper embeds all reported donor heroes, including native model and animation dependencies");
 foreach (var piece in new[] { "ability_chessmaster_throwbishop", "ability_chessmaster_knightbuff", "ability_chessmaster_queen" })
     Check(DraftedAlternateFire.ControlFor([DraftedAlternateFire.LivingInk, piece]) == DraftedAlternateFire.MovePiece &&
         DraftedAlternateFire.ControlFor([piece, DraftedAlternateFire.LivingInk]) == DraftedAlternateFire.MovePiece,
@@ -46,13 +48,17 @@ try
     Check(component.Handle == componentPointer, "SDK wrapper preserves the exact native owner component without scanning other players");
 }
 finally { Marshal.FreeHGlobal(componentPointer); }
-Check(NativeDennyCompatibility.Profile.ToArray().Any(p => p.CallRva == 0x13539dd && p.Ability == "ability_deadpack_chargeblast"),
+Check(NativeDennyCompatibility.Profile.ToArray().Any(p => p.CallRva == 0x1377bdd && p.Ability == "ability_deadpack_chargeblast"),
     "Jettison Fuel shutdown targets Charge Blast, covering the second crash dump");
 Check(NativeDennyCompatibility.Profile.ToArray().Count(p => p.Ability == DraftedAlternateFire.LivingInk) == 12,
-    "All twelve build-6805 Living Ink leader lookups use the owner rather than a fixed slot");
+    "All twelve build-6842 Living Ink leader lookups use the owner rather than a fixed slot");
+Check(NativeDennyCompatibility.Profile.ToArray().Any(p => p.CallRva == 0x16ddaf9 && p.Ability == "ability_nurse_leech_therapy"),
+    "Healing Needles finds the owner's Leech Therapy outside signature slot 1");
+Check(NativeDennyCompatibility.Profile.ToArray().Any(p => p.CallRva == 0x12841a2 && p.Ability == "ability_deadpack_flamethrower"),
+    "Danny's charged weapon reads its explosion bonus from Jettison Fuel in any drafted slot");
 if (args.Length != 1) throw new ArgumentException("Pass the current server.dll path.");
 Check(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(args[0]))) == NativeDennyCompatibility.ServerSha256,
-    "The compatibility profile matches the attached crash report and installed game");
+    "The compatibility profile matches the installed build-6842 server binary");
 // Map the original DLL into this isolated test process WITHOUT resolving its
 // imports or running DllMain. No game process, game DLL or installation is edited.
 var module = Native.LoadLibraryEx(Path.GetFullPath(args[0]), 0, 1);

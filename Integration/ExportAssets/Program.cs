@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using AbilityDraft.Gameplay;
 
 // Builds and publishing must work without the developer's game or generated dist folder.
 // The API is a compile-time reference only; Deadworks supplies it on the game host.
-const string apiHash = "8953525BA9C18EEA39F3A2F3C82172D8E149A2F1087F035D276C3091A1DA7597";
-const string releaseUrl = "https://github.com/Deadworks-net/deadworks/releases/download/v0.6.2/deadworks-v0.6.2.zip";
+const string apiHash = GameplayBuild.ApiSha256;
+const string releaseUrl = $"https://github.com/Deadworks-net/deadworks/releases/download/v{GameplayBuild.DeadworksVersion}/deadworks-v{GameplayBuild.DeadworksVersion}.zip";
 const string localisationCommit = "37f9aebdc62766aa13748f73309b9b8120549833";
 
 try
@@ -18,14 +19,14 @@ try
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
     http.DefaultRequestHeaders.UserAgent.ParseAdd("AbilityDraft-ExportAssets/1.0");
 
-    var api = Path.Combine(root, "Tools/DeadworksRelease/v0.6.2/game/bin/win64/managed/DeadworksManaged.Api.dll");
+    var api = Path.Combine(root, $"Tools/DeadworksRelease/v{GameplayBuild.DeadworksVersion}/game/bin/win64/managed/DeadworksManaged.Api.dll");
     if (!ValidApi(api))
     {
         api = Path.Combine(cache, "sdk/DeadworksManaged.Api.dll");
         if (!ValidApi(api))
         {
-            Console.WriteLine("Preparing the official Deadworks 0.6.2 compile-time reference...");
-            var archivePath = Path.Combine(cache, "deadworks-v0.6.2.zip");
+            Console.WriteLine($"Preparing the official Deadworks {GameplayBuild.DeadworksVersion} compile-time reference...");
+            var archivePath = Path.Combine(cache, $"deadworks-v{GameplayBuild.DeadworksVersion}.zip");
             await Download(releaseUrl, archivePath);
             using (var archive = ZipFile.OpenRead(archivePath))
             {

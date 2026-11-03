@@ -8,40 +8,51 @@ namespace AbilityDraft.Gameplay;
 
 public sealed class NativeDennyCompatibility : IDisposable
 {
-    public const string ServerSha256 = "350169906B5FDC5D0C3669468532CCCD43DC59F099BE5766752A13FD726F6939";
-    public const int OriginalLookupRva = 0x532b80;
+    public const string ServerSha256 = GameplayBuild.ServerSha256;
+    public const int OriginalLookupRva = 0x5412b0;
     public sealed record LookupPatch(int CallRva, int TargetRva, string Ability);
-    // Build 6805: HeatPool start/refresh/damage, Flamethrower tick/upgrade,
+    // Build 6842: HeatPool start/refresh/damage, Flamethrower tick/upgrade,
     // MaxHeat forced descent, and the shared heat helper. MaxHeat also waits
     // for Deadpack's ultimate; checking an unrelated slot-4 entity can leave
     // the overheat gauge stuck. Flamethrower's stop callback also uses slot 1
     // for Charge Blast (the 0x218a620 crash in the Oct 18 dump).
     private static readonly LookupPatch[] PatchesProfile = [
-        new(0x117e92b, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x117e993, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x117ea43, 0x532c50, "ability_deadpack_rocketeer"),
-        new(0x117eb6a, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x117eba9, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x13510d4, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x1351a08, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x138e771, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x1390ebf, OriginalLookupRva, "ability_deadpack_rocketeer"),
-        new(0x11847fe, 0x532c50, "ability_deadpack_ultimate"),
-        new(0x13539dd, OriginalLookupRva, "ability_deadpack_chargeblast"),
+        new(0x117263b, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x11726a3, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x1172743, 0x541380, "ability_deadpack_rocketeer"),
+        new(0x117286a, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x11728a9, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x1375183, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x1375ab8, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x13b6481, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        // Reproduced in the stock console-map host on build 6842: Strix Salvo
+        // fires with learned Healing Needles in signature 2, and the shared
+        // heat helper passes that foreign object to the jetpack's heat method.
+        // The resulting access violation is at server.dll+0x540e3a. Returning
+        // null when this owner has no jetpack skips the existing guarded call.
+        new(0x13b8bef, OriginalLookupRva, "ability_deadpack_rocketeer"),
+        new(0x1179a2e, 0x541380, "ability_deadpack_ultimate"),
+        new(0x1377bdd, OriginalLookupRva, "ability_deadpack_chargeblast"),
         // PullBrush checks, charge consumption, drawing limits and ownership.
         // Its native leader slot cannot identify an Ability Draft parent.
-        new(0x1231c28, 0x532c50, "ability_artist_homingbrush"),
-        new(0x1231c6b, 0x532c50, "ability_artist_homingbrush"),
-        new(0x1385398, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x13853c6, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x13853ec, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x138540d, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x1385449, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x138546a, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x13854b2, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x13854e1, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x13857bd, OriginalLookupRva, "ability_artist_homingbrush"),
-        new(0x138580c, OriginalLookupRva, "ability_artist_homingbrush")];
+        new(0x1253b78, 0x541380, "ability_artist_homingbrush"),
+        new(0x1253bbb, 0x541380, "ability_artist_homingbrush"),
+        new(0x13accb7, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acce5, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acd0b, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acd2c, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acd68, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acd89, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13acdd1, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13ace00, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13ad0dc, OriginalLookupRva, "ability_artist_homingbrush"),
+        new(0x13ad12b, OriginalLookupRva, "ability_artist_homingbrush"),
+        // Healing Needles reads collected leeches from signature 1. The native
+        // dynamic cast is safe, but loses the synergy when Leech Therapy moves.
+        new(0x16ddaf9, 0x541380, "ability_nurse_leech_therapy"),
+        // Danny's charged weapon queries Jettison Fuel's explosion-radius bonus.
+        // A foreign signature 3 must not supply those properties.
+        new(0x12841a2, 0x541380, "ability_deadpack_flamethrower")];
     public static ReadOnlySpan<LookupPatch> Profile => PatchesProfile;
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate nint Lookup(nint component, short slot);
@@ -65,13 +76,13 @@ public sealed class NativeDennyCompatibility : IDisposable
             .Single(m => string.Equals(m.ModuleName, "server.dll", StringComparison.OrdinalIgnoreCase));
         using (var stream = File.OpenRead(module.FileName))
             if (Convert.ToHexString(SHA256.HashData(stream)) != ServerSha256)
-                throw new NotSupportedException("Unknown Deadlock server build: update the gameplay compatibility bridge before using Denny's abilities or Living Ink.");
+                throw new NotSupportedException("Unknown Deadlock server build: update the gameplay compatibility bridge before using drafted abilities.");
         // Validate the complete patch set before changing executable memory.
         foreach (var patch in Profile)
         {
             var loaded = new byte[5]; Marshal.Copy(module.BaseAddress + patch.CallRva, loaded, 0, 5);
             if (!loaded.SequenceEqual(OriginalCall(patch)))
-                throw new InvalidOperationException("A Denny lookup was modified by another plugin; refusing to overwrite it.");
+                throw new InvalidOperationException("A drafted ability lookup was modified by another plugin; refusing to overwrite it.");
         }
         var bridge = new NativeDennyCompatibility();
         try
@@ -101,7 +112,7 @@ public sealed class NativeDennyCompatibility : IDisposable
                 WriteCode(address, call);
             }
             Console.WriteLine("[AbilityDraft] Denny heat, upgrade and forced-descent lookups resolve the owner's jetpack by name.");
-            Console.WriteLine("[AbilityDraft] Jettison Fuel shutdown and Living Ink drawing resolve the owner's drafted abilities by name.");
+            Console.WriteLine("[AbilityDraft] Jettison Fuel, Living Ink and Healing Needles resolve their drafted dependencies by name.");
             return bridge;
         }
         catch { bridge.Dispose(); throw; }
